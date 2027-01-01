@@ -81,8 +81,10 @@ Install [Rust](https://rustup.rs/) and run `cargo run --locked` from the project
 
 The second and third need the [Android project](https://github.com/mcalapurge/SoundPad-Android) next to this folder, named `SoundPad`.
 
-    cargo test                                    # logic, files, and the whole app without a window
+    cargo test                                    # sound, logic, files, and every page of the app without a window
     tools/exchange.sh                             # project files in both directions, with the Android code
     cargo run --release --example compare -- ../SoundPad/app/src/main/cpp/engine.h
     cargo run --release --example soak -- 10      # real sound output, counts dropouts
     cargo run --release --example pads -- 10      # prints what the gamepad does
+
+GitHub runs the tests on Windows, Linux and Mac for every pull request, and compares the two engines.
