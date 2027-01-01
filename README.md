@@ -2,13 +2,31 @@
 
 # SoundPad for Windows, SteamOS and Mac
 
-The desktop version of [SoundPad for Android](https://github.com/mcalapurge/SoundPad-Android): a groovebox and small DAW for the ROG Ally, other Windows PCs, SteamOS handhelds and the Mac. It plays with a gamepad, touch, mouse or keyboard, and shares its projects with the Android app.
+The desktop version of [SoundPad for Android](https://github.com/mcalapurge/SoundPad-Android): a groovebox and small DAW for the ROG Ally, other Windows PCs, SteamOS handhelds and the Mac. It plays with a gamepad, touch, mouse or keyboard, and shares its projects with the Android app and with [SoundPad for the FM-1](https://github.com/mcalapurge/SoundPad-FM1).
 
 > [!WARNING]
 > **The downloads are not signed or notarised**, because that needs paid certificates from Microsoft and Apple. Windows and macOS will warn you before the first start; SteamOS does not check. This is alpha software and comes without any warranty. If you would rather not trust an unsigned program, build it from this source.
 
 > [!NOTE]
 > **This project is in no way associated with Ableton, Image-Line (FL Studio), Roland, ASUS, Microsoft, Valve, Apple or any other maker of music gear, software or devices.** Names such as 303, 808, 909 and JP only describe the kind of sound.
+
+## The SoundPad family
+
+| | Runs on | What it is |
+|---|---|---|
+| **[SoundPad for Android](https://github.com/mcalapurge/SoundPad-Android)** | RG477V and other Android 14+ handhelds | The full app, for touch and built-in controls |
+| **SoundPad for Windows, SteamOS and Mac** (this one) | ROG Ally and other Windows PCs, SteamOS, Linux, Mac | The full app, for gamepad, touch, mouse and keyboard |
+| **[SoundPad for the FM-1](https://github.com/mcalapurge/SoundPad-FM1)** | M-VAVE FM-1 (experimental, only tested on an emulator) | A small version for the synth's own knobs and keys |
+
+<img src="docs/mockups/family.jpg" width="100%" alt="SoundPad on a ROG Ally, an FM-1 and an RG477V">
+<p align="center"><sub>3D mockup with real app screenshots. Sizes are approximate.</sub></p>
+
+All three use the same `.soundpad` project files:
+
+- **Android and desktop** open each other's projects complete, samples included.
+- **The FM-1** takes the clips, notes, sounds and mixer. Samples, the song timeline, tape and phaser stay in the original file and are still there when the project comes back.
+
+A change to the project format or the sound engine has to be made in all three.
 
 ## On the ROG Ally
 
@@ -63,6 +81,8 @@ File windows only open in Desktop Mode. In Gaming Mode, **Save to a file...** wr
 ## Moving projects between devices
 
 SETUP > Project > **Save to a file...** writes a `.soundpad` file with the project and its samples. Open it on the other device with **Open a file...**, or drop it on the window. A sample never replaces a different one of the same name.
+
+For the M-VAVE FM-1, the same file goes over USB with a small tool: see [SoundPad for the FM-1](https://github.com/mcalapurge/SoundPad-FM1#moving-projects).
 
 ## Controls
 
