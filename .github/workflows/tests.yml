@@ -1,0 +1,32 @@
+# The same tests on every system SoundPad runs on.
+name: Tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest }
+          - { name: Linux (SteamOS), os: ubuntu-latest }
+          - { name: Mac, os: macos-latest }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libudev-dev
+      - run: rustup update stable && rustup default stable
+      - run: cargo test --locked
+      # the Android app's engine has to sound the same
+      - if: runner.os == 'macOS'
+        uses: actions/checkout@v7
+        with: { repository: mcalapurge/SoundPad-Android, path: target/android }
+      - if: runner.os == 'macOS'
+        run: cargo run --locked --release --example compare -- target/android/app/src/main/cpp/engine.h

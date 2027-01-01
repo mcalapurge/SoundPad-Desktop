@@ -317,7 +317,7 @@ fn one(o: &mut V, m: i32, q: &[f32], l: &mut Buf, r: &mut Buf) {
         }
         // sample: tone = start point, snap = attack softness, full decay = play to the end
         _ => {
-            let Some(s) = o.s.as_ref().filter(|s| !s.l.is_empty()) else {
+            let Some(s) = o.s.as_ref().filter(|s| !s.l.is_empty() && s.rate > 0.0 && s.rate <= 16.0) else {
                 o.on = false;
                 return;
             };

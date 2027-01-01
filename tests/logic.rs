@@ -256,3 +256,30 @@ fn exchange_with_android() {
         println!("read the file from Android");
     }
 }
+
+#[test]
+fn steps_through_every_scale() {
+    for s in &theory::SCALES {
+        for root in 0..12 {
+            for n in 20..100 {
+                let (up, down) = (theory::step(n, 1, root, s), theory::step(n, -1, root, s));
+                assert!(down < n && n < up, "{} {root} {n}", s.name);
+                assert!(theory::in_scale(up, root, s) && theory::in_scale(down, root, s));
+            }
+        }
+    }
+}
+
+#[test]
+fn every_kind_of_chord_has_a_name_and_notes() {
+    for s in &theory::SCALES {
+        for kind in 0..theory::CHORDS.len() {
+            for degree in 0..7 {
+                let c = theory::Chord { degree, kind, inversion: degree % 3 };
+                let n = theory::chord(c, 9, s, 4);
+                assert!(n.len() >= 2 && n.iter().all(|n| (0..128).contains(n)), "{} {kind} {degree}: {n:?}", s.name);
+                assert!(!theory::chord_name(c, 9, s).is_empty() && !theory::roman(c, s).is_empty());
+            }
+        }
+    }
+}
