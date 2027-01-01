@@ -517,3 +517,41 @@ fn monkey() {
         t.until("exports end", |t| t.a.s.busy.is_none());
     }
 }
+
+/// A keyboard and a gamepad at once: what one lets go, the other still holds.
+#[test]
+fn keys_and_buttons_together() {
+    let mut t = T::new("together");
+    let key = |t: &mut T, key, pressed| {
+        t.ev.push(Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE });
+        t.frame();
+    };
+    for end in [Raw::Btn(btn::RIGHT, false), Raw::Switch, Raw::Gone] {
+        key(&mut t, Key::ArrowDown, true);
+        t.down(btn::RIGHT);
+        t.tx.send(end).unwrap();
+        t.frame();
+        assert!(t.a.input.holding(), "the key goes on after {end:?}");
+        key(&mut t, Key::ArrowDown, false);
+        assert!(!t.a.input.holding());
+    }
+    t.a.pick_bus(4);
+    t.press(&[btn::SELECT]);
+    assert_eq!(t.a.input.play_btn(0), btn::LEFT);
+    for end in [Raw::Btn(btn::LEFT, false), Raw::Switch, Raw::Gone] {
+        key(&mut t, Key::Z, true);
+        t.down(btn::LEFT);
+        t.tx.send(end).unwrap();
+        t.frame();
+        assert!(t.a.s.is_down(0), "the note goes on after {end:?}");
+        key(&mut t, Key::Z, false);
+        assert!(!t.a.s.is_down(0));
+    }
+    // and the other way round
+    key(&mut t, Key::Z, true);
+    t.down(btn::LEFT);
+    key(&mut t, Key::Z, false);
+    assert!(t.a.s.is_down(0));
+    t.up(btn::LEFT);
+    assert!(!t.a.s.is_down(0));
+}
