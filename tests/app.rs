@@ -440,6 +440,23 @@ fn samples_are_imported_and_travel_in_a_file() {
 }
 
 #[test]
+fn gaming_mode_opens_no_file_windows() {
+    let mut t = T::new("gaming");
+    t.a.gaming = true;
+    t.a.goto("SETUP");
+    for _ in 0..2 {
+        t.focus("fsave");
+        t.press(&[btn::A]);
+    }
+    let n = std::fs::read_dir(&t.a.s.paths.music).unwrap().filter(|f| f.as_ref().unwrap().path().extension().is_some_and(|e| e == "soundpad")).count();
+    assert_eq!(n, 2); // the first one is not overwritten
+    let was = t.a.s.p.json();
+    t.focus("fopen");
+    t.press(&[btn::A]);
+    assert_eq!(t.a.s.p.json(), was);
+}
+
+#[test]
 fn saving_with_the_on_screen_keyboard() {
     let mut t = T::new("type");
     t.a.goto("SETUP");

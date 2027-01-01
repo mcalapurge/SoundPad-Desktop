@@ -38,11 +38,21 @@ impl Output {
         self.close();
         let dev = cpal::default_host().default_output_device().ok_or("This computer has no sound output")?;
         let name = dev.name().unwrap_or_default();
-        let d = dev.default_output_config().map_err(|e| e.to_string())?;
+        let mut d = dev.default_output_config().map_err(|e| e.to_string())?;
+        // ALSA puts 44.1 kHz first even when the sound server runs at the engine's own rate
+        if cfg!(target_os = "linux")
+            && d.sample_rate().0 as usize != SR
+            && let Ok(all) = dev.supported_output_configs()
+            && let Some(c) = all.filter(|c| c.channels() == d.channels() && c.sample_format() == d.sample_format()).find_map(|c| c.try_with_sample_rate(cpal::SampleRate(SR as u32)))
+        {
+            d = c;
+        }
         let mut cfg: StreamConfig = d.config();
-        // 256 frames are about 5 ms; an output that does not offer that decides for itself
+        // 256 frames are about 5 ms; an output that does not offer that decides for itself.
+        // ALSA counts the whole queue here, which is filled a quarter at a time
+        let want = if cfg!(target_os = "linux") { 1024 } else { 256 };
         if let SupportedBufferSize::Range { min, max } = d.buffer_size() {
-            cfg.buffer_size = BufferSize::Fixed(256.clamp(*min, (*max).max(*min)));
+            cfg.buffer_size = BufferSize::Fixed(want.clamp(*min, (*max).max(*min)));
         }
         let make = |cfg: &StreamConfig| match d.sample_format() {
             SampleFormat::I16 => self.make::<i16>(&dev, cfg, core),
