@@ -53,6 +53,18 @@ pub fn unused(dir: &Path, name: &str) -> PathBuf {
     let (stem, end) = name.rsplit_once('.').unwrap_or((name, ""));
     (1..).map(|i| dir.join(if i == 1 { name.to_string() } else { format!("{stem} {i}.{end}") })).find(|f| !f.exists()).unwrap()
 }
+/// Makes an empty file under a name nobody else has, even when another SoundPad asks for the same one at this moment.
+/// So two exports in the same second never share a file, and cancelling one never removes the other.
+pub fn reserve(dir: &Path, name: &str) -> Res<PathBuf> {
+    loop {
+        let f = unused(dir, name);
+        match fs::OpenOptions::new().write(true).create_new(true).open(&f) {
+            Ok(_) => return Ok(f),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(err(e)),
+        }
+    }
+}
 /// Writes next to the old file first, so a crash never leaves half a file.
 pub fn write_safe(f: &Path, data: &[u8]) -> Res<()> {
     let tmp = f.with_extension("tmp");
@@ -341,9 +353,8 @@ impl Export {
     /// Returns the names of the files.
     pub fn run(&self, stems: bool) -> Res<Vec<String>> {
         fs::create_dir_all(&self.dir).map_err(err)?;
-        // two exports in the same second get names of their own, so cancelling one never removes the other
         let first = format!("{} {}.wav", clean(&self.p.name, 60, "SoundPad"), chrono::Local::now().format("%Y-%m-%d %H%M%S"));
-        let base = unused(&self.dir, &first).file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        let base = reserve(&self.dir, &first)?.file_stem().unwrap_or_default().to_string_lossy().into_owned();
         let song = self.p.song_bars() > 0;
         let used = |t: &usize| if song { !self.p.tracks[*t].blocks.is_empty() } else { self.clip(*t).is_some() };
         let mut jobs = vec![None];

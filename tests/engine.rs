@@ -101,7 +101,7 @@ fn every_oscillator_and_wavetable_sounds() {
             e.set(0, p::A + p::SHAPE, shape);
             e.set(0, p::A + p::WT, shape * 15.0);
             e.set(0, p::A + p::LEVEL, 0.8);
-            e.set(0, p::B + p::LEVEL, 0.5);
+            e.set(0, p::B + p::LEVEL, 0.0); // only A is heard; B still feeds FM and ring modulation
             e.set(0, p::FM, shape);
             e.set(0, p::RING, shape);
             e.set(0, p::CUT, 1.0);
@@ -225,7 +225,14 @@ fn the_limiter_holds() {
             e.send(Cmd::NoteOn(t, 36 + n * 5, 1.0));
         }
     }
-    assert!(peak(&e.run(1.5)) <= 1.0);
+    // the output is cut at 1 in any case, so look below that and at what the limiter says
+    let b = peak(&e.run(1.5));
+    assert!(b < 0.995, "only the final cut holds it: {b}");
+    assert!(e.e.sh.reduction.get() > 3.0, "{} dB", e.e.sh.reduction.get());
+    e.set(MASTER, p::LIM_ON, 0.0);
+    e.run(0.5);
+    assert_eq!(e.e.sh.reduction.get(), 0.0);
+    assert!(peak(&e.run(0.5)) > b, "without it the sound is louder");
 }
 
 #[test]
