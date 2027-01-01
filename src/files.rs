@@ -1,5 +1,5 @@
 //! Everything on disk: settings, WAV files, the player's samples, project bundles and exports.
-use crate::engine::{BAR, Cmd, Engine, MASTER, SR, Sample, TRACKS};
+use crate::engine::{BAR, Cmd, Engine, MASTER, SR, Sample, PADS, TRACKS};
 use crate::model::Project;
 use crate::params::round;
 use crate::studio::load_all;
@@ -124,14 +124,20 @@ pub fn write_wav(f: &Path, p: &Pcm) -> Res<()> {
     }
     fs::write(f, b).map_err(err)
 }
+/// Rates a real recording can have; a sample with another one is damaged.
+const RATES: std::ops::RangeInclusive<u32> = 1000..=768_000;
 /// Reads only what [`write_wav`] and the Android app write.
 pub fn read_wav(b: &[u8]) -> Res<Pcm> {
     if b.len() < 50 || &b[..4] != b"RIFF" || b[22] != 2 || b[34] != 24 {
         return Err("Not a SoundPad sample".into());
     }
+    let rate = u32::from_le_bytes([b[24], b[25], b[26], b[27]]);
+    if !RATES.contains(&rate) {
+        return Err("This sample is damaged".into());
+    }
     let s = |c: &[u8]| (i32::from_le_bytes([0, c[0], c[1], c[2]]) >> 8) as f32 / 8388608.0;
     let (l, r) = b[44..].chunks_exact(6).map(|c| (s(&c[..3]), s(&c[3..]))).unzip();
-    Ok(Pcm { l, r, rate: u32::from_le_bytes([b[24], b[25], b[26], b[27]]) })
+    Ok(Pcm { l, r, rate })
 }
 
 /// The player's own sounds: copied into the app's folder as WAV.
@@ -139,11 +145,13 @@ pub fn read_wav(b: &[u8]) -> Res<Pcm> {
 pub struct Samples {
     dir: PathBuf,
     cache: Arc<Mutex<HashMap<String, Arc<Sample>>>>,
+    /// Held while a new sample gets its name, so that two imports never write to the same file.
+    naming: Arc<Mutex<()>>,
 }
 impl Samples {
     pub fn new(dir: PathBuf) -> Samples {
         let _ = fs::create_dir_all(&dir);
-        Samples { dir, cache: Arc::default() }
+        Samples { dir, cache: Arc::default(), naming: Arc::default() }
     }
     pub fn names(&self) -> Vec<String> {
         let mut n: Vec<String> = fs::read_dir(&self.dir).into_iter().flatten().flatten().filter_map(|e| e.file_name().into_string().ok()).filter(|n| n.ends_with(".wav") && !n.starts_with('.')).collect();
@@ -174,6 +182,7 @@ impl Samples {
     pub fn import(&self, f: &Path) -> Res<String> {
         let title = clean(&f.file_stem().unwrap_or_default().to_string_lossy(), 28, "Sample");
         let p = decode(f)?;
+        let _one = self.naming.lock().unwrap_or_else(|e| e.into_inner());
         let name = self.free_name(&title);
         write_wav(&self.path(&name), &p)?;
         Ok(name)
@@ -183,6 +192,7 @@ impl Samples {
         read_wav(data)?;
         let title = clean(name.trim_end_matches(".wav"), 40, "Sample");
         let same = |n: &String| fs::read(self.path(n)).is_ok_and(|b| b == data);
+        let _one = self.naming.lock().unwrap_or_else(|e| e.into_inner());
         let first = format!("{title}.wav");
         if same(&first) {
             return Ok(first);
@@ -256,10 +266,10 @@ pub fn write_bundle(f: &Path, p: &Project, s: &Samples) -> Res<()> {
         names.sort();
         names.dedup();
         for n in names {
-            if let Ok(b) = fs::read(s.path(n)) {
-                z.start_file(format!("samples/{n}"), o).map_err(err)?;
-                z.write_all(&b).map_err(err)?;
-            }
+            // without it the project would play something else, or nothing, on the other device
+            let b = fs::read(s.path(n)).map_err(|_| format!("the sample {} is missing", n.trim_end_matches(".wav")))?;
+            z.start_file(format!("samples/{n}"), o).map_err(err)?;
+            z.write_all(&b).map_err(err)?;
         }
         z.finish().map_err(err)?.flush().map_err(err)?;
         fs::rename(&tmp, f).map_err(err)
@@ -281,9 +291,12 @@ pub fn read_bundle(f: &Path, s: &Samples) -> Res<Project> {
         Project::parse(&t)?
     };
     let mut names: HashMap<String, String> = HashMap::new();
-    for i in 0..z.len().min(TRACKS * 16 + 1) {
+    if z.file_names().filter(|n| n.starts_with("samples/") && !n.ends_with('/')).count() > TRACKS * PADS {
+        return Err("There are too many samples in this file".into());
+    }
+    for i in 0..z.len() {
         let e = z.by_index(i).map_err(err)?;
-        let Some(n) = e.name().strip_prefix("samples/").map(str::to_string) else { continue };
+        let Some(n) = e.name().strip_prefix("samples/").filter(|n| !n.is_empty() && !n.ends_with('/')).map(str::to_string) else { continue };
         let mut b = vec![];
         e.take(MAX_SAMPLE).read_to_end(&mut b).map_err(err)?;
         names.insert(n.clone(), s.adopt(&n, &b)?);
