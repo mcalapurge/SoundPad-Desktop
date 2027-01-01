@@ -1,6 +1,7 @@
 #!/bin/sh
-# Builds, on a Mac, dist/SoundPad.app with a zip of it, and a zip for the ROG Ally and other Windows PCs.
+# Builds, on a Mac, dist/SoundPad.app with a zip of it, a zip for the ROG Ally and other Windows PCs, and an archive for SteamOS.
 # Needs, once:  rustup target add aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-gnu && brew install mingw-w64
+# SteamOS also needs Docker, running.
 # Nothing here is signed with a real certificate; see the README.
 set -e
 cd "$(dirname "$0")/.."
@@ -48,4 +49,11 @@ build x86_64-pc-windows-gnu "$v3"
 mkdir dist/SoundPad
 cp target/x86_64-pc-windows-gnu/release/SoundPad.exe assets/Roboto-LICENSE.txt assets/THIRD-PARTY.txt dist/SoundPad/
 x86_64-w64-mingw32-strip dist/SoundPad/SoundPad.exe
-(cd dist && zip -qrX "SoundPad-$version-Windows.zip" SoundPad && rm -r SoundPad && shasum -a 256 ./*.zip)
+(cd dist && zip -qrX "SoundPad-$version-Windows.zip" SoundPad && rm -r SoundPad)
+
+tools/linux.sh
+cp -R tools/steamos dist/SoundPad
+cp target/linux/x86_64-unknown-linux-gnu/release/SoundPad assets/icon.png assets/Roboto-LICENSE.txt assets/THIRD-PARTY.txt dist/SoundPad/
+chmod +x dist/SoundPad/SoundPad dist/SoundPad/install.sh
+(cd dist && tar --no-xattrs --uid 0 --gid 0 --uname '' --gname '' -czf "SoundPad-$version-SteamOS.tar.gz" SoundPad && rm -r SoundPad)
+(cd dist && shasum -a 256 ./SoundPad-*)

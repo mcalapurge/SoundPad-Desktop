@@ -36,6 +36,19 @@ impl Paths {
         Paths { home, music }
     }
 }
+/// SteamOS, on a Steam Deck or another handheld.
+pub fn steamos() -> bool {
+    cfg!(target_os = "linux") && std::fs::read_to_string("/etc/os-release").is_ok_and(|s| s.lines().any(|l| l.trim_matches('"') == "ID=steamos"))
+}
+/// The Gaming Mode of SteamOS shows one window only, so file windows of the system would stay hidden.
+pub fn gaming_mode() -> bool {
+    cfg!(target_os = "linux") && std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|d| d.eq_ignore_ascii_case("gamescope"))
+}
+/// A file in this folder that does not exist yet.
+pub fn unused(dir: &Path, name: &str) -> PathBuf {
+    let (stem, end) = name.rsplit_once('.').unwrap_or((name, ""));
+    (1..).map(|i| dir.join(if i == 1 { name.to_string() } else { format!("{stem} {i}.{end}") })).find(|f| !f.exists()).unwrap()
+}
 /// Writes next to the old file first, so a crash never leaves half a file.
 pub fn write_safe(f: &Path, data: &[u8]) -> Res<()> {
     let tmp = f.with_extension("tmp");

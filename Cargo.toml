@@ -1,8 +1,8 @@
 [package]
 name = "soundpad"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
-description = "SoundPad for Windows and Mac: a groovebox and small DAW for gamepad, touch, mouse and keyboard"
+description = "SoundPad for Windows, SteamOS and Mac: a groovebox and small DAW for gamepad, touch, mouse and keyboard"
 
 [lib]
 name = "soundpad"

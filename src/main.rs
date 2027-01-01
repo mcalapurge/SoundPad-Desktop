@@ -24,7 +24,7 @@ struct Shots {
 impl Shots {
     fn new(dir: PathBuf) -> Shots {
         let pages = ["CLIPS", "SONG", "NOTES", "PADS", "SOUND", "FX", "MIXER", "TAPE", "IDEAS", "SETUP"];
-        let mut todo: Vec<_> = pages.iter().map(|p| (*p, 4, false)).collect();
+        let mut todo: Vec<_> = pages.iter().map(|p| (*p, 3, false)).collect();
         todo.extend([("NOTES", 0, false), ("SOUND", 0, false), ("PADS", 0, true), ("IDEAS", 0, false)]);
         todo.reverse();
         Shots { dir, todo, wait: 0, name: String::new() }
@@ -40,10 +40,12 @@ impl Shots {
             self.wait = 0;
         }
         self.wait += 1;
+        // as it looks with a gamepad
+        (a.keys, a.input.pad) = (true, true);
         if self.wait == 1 {
             let Some((page, track, play)) = self.todo.pop() else { return a.quit = true };
             if !a.s.live.playing {
-                a.s.play(0);
+                a.s.scene(1);
             }
             a.pick_bus(track);
             a.goto(page);
@@ -108,7 +110,7 @@ fn main() -> eframe::Result {
     }
     let studio = Studio::new(Paths::usual(), true);
     // a handheld has no use for a window with edges
-    let full = size.is_none() && shots.is_none() && studio.prefs.flag("full", cfg!(windows));
+    let full = size.is_none() && shots.is_none() && studio.prefs.flag("full", cfg!(windows) || soundpad::files::steamos() || soundpad::files::gaming_mode());
     let mut view = ViewportBuilder::default()
         .with_title("SoundPad")
         .with_app_id("app.soundpad")

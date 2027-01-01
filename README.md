@@ -1,9 +1,25 @@
-# SoundPad for Windows and Mac
+<p align="center"><img src="docs/mockups/ally-hero.jpg" alt="SoundPad's piano roll on a ROG Ally" width="100%"></p>
 
-The desktop version of [SoundPad for Android](https://github.com/mcalapurge/SoundPad-Android): a groovebox and small DAW for the ROG Ally, other Windows PCs and the Mac. It plays with a gamepad, touch, mouse or keyboard, and shares its projects with the Android app.
+# SoundPad for Windows, SteamOS and Mac
+
+The desktop version of [SoundPad for Android](https://github.com/mcalapurge/SoundPad-Android): a groovebox and small DAW for the ROG Ally, other Windows PCs, SteamOS handhelds and the Mac. It plays with a gamepad, touch, mouse or keyboard, and shares its projects with the Android app.
 
 > [!NOTE]
-> **This project is in no way associated with Ableton, Image-Line (FL Studio), Roland, ASUS, Microsoft, Apple or any other maker of music gear, software or devices.** Names such as 303, 808, 909 and JP only describe the kind of sound.
+> **This project is in no way associated with Ableton, Image-Line (FL Studio), Roland, ASUS, Microsoft, Valve, Apple or any other maker of music gear, software or devices.** Names such as 303, 808, 909 and JP only describe the kind of sound.
+
+## On the ROG Ally
+
+<p align="center"><img src="docs/mockups/ally-front.png" alt="Clips on a ROG Ally, from the front" width="100%"></p>
+
+| Pads in play mode | Next to the RG477V with [SoundPad for Android](https://github.com/mcalapurge/SoundPad-Android) |
+|---|---|
+| ![Pads](docs/mockups/ally-closeup.jpg) | ![ROG Ally and RG477V](docs/mockups/ally-together.jpg) |
+
+<p align="center"><img src="docs/mockups/ally-four.jpg" alt="Song, mixer, tape and sound pages" width="100%"></p>
+
+<sub>These are 3D mockups with real app screenshots on the screen, not photos. The handheld was modelled for this page and is not an official ASUS image.</sub>
+
+## Screens
 
 | | |
 |---|---|
@@ -22,11 +38,17 @@ On the Ally, set the control mode in Armoury Crate to **Gamepad**. Otherwise the
 
 It opens full screen; F11 or SETUP > Options changes that.
 
+**SteamOS 3** on a Steam Deck, ROG Ally or other handheld, and other 64-bit Linux (processor with AVX2, glibc 2.35 or newer)
+
+In Gaming Mode, choose a controller layout of the **Gamepad** kind.
+
+File windows only open in Desktop Mode. In Gaming Mode, **Save to a file...** writes to `Music/SoundPad` without asking.
+
 **Mac** (macOS 12 or newer, Apple silicon or Intel with AVX2)
 
 Use the command under [Build](#build) to start SoundPad.
 
-**What has been tested:** the Mac version on an Apple silicon Mac, and its Intel part there through Rosetta. The Windows version has only been run in Wine so far, not on real Windows or a ROG Ally. Gamepad and touch have only been tested with simulated input. Reports are welcome.
+**What has been tested:** the Mac version on an Apple silicon Mac, and its Intel part there through Rosetta. The Windows version has only been run in Wine so far, not on real Windows or a ROG Ally. The SteamOS version has been run on Arch Linux, which SteamOS is based on, in an emulated PC: windows on X11 and Wayland, sound through PipeWire, and virtual gamepads including the one Steam adds. It has not been run on SteamOS itself or on a Steam Deck. No version has been tried with a physical gamepad or touchscreen yet. Reports are welcome.
 
 ## Moving projects between devices
 
@@ -49,7 +71,7 @@ In play mode the gamepad plays 12 pads and the keyboard 16 (`Z`-`V`, `A`-`F`, `Q
 
 ## Files
 
-Projects, samples and settings are in `%APPDATA%\SoundPad` on Windows and `~/Library/Application Support/SoundPad` on the Mac. Exports go to `Music/SoundPad`. Set `SOUNDPAD_HOME` to use another folder.
+Projects, samples and settings are in `%APPDATA%\SoundPad` on Windows, `~/.local/share/SoundPad` on SteamOS and `~/Library/Application Support/SoundPad` on the Mac. Exports go to `Music/SoundPad`. Set `SOUNDPAD_HOME` to use another folder.
 
 ## Build
 
@@ -63,3 +85,4 @@ The second and third need the [Android project](https://github.com/mcalapurge/So
     tools/exchange.sh                             # project files in both directions, with the Android code
     cargo run --release --example compare -- ../SoundPad/app/src/main/cpp/engine.h
     cargo run --release --example soak -- 10      # real sound output, counts dropouts
+    cargo run --release --example pads -- 10      # prints what the gamepad does

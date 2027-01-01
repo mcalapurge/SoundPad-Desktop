@@ -217,6 +217,8 @@ impl Input {
                     _ => return None,
                 })
             };
+            // Steam adds a gamepad of its own that repeats the real one; using both would double every press
+            let steam = |g: &gilrs::Gamepad| (g.vendor_id(), g.product_id()) == (Some(0x28de), Some(0x11ff));
             let _ = tx.send(Raw::Name(g.gamepads().next().is_some()));
             loop {
                 let Some(e) = g.next_event_blocking(Some(Duration::from_secs(1))) else {
@@ -226,6 +228,9 @@ impl Input {
                     }
                     continue;
                 };
+                if !steam(&g.gamepad(e.id)) && g.gamepads().any(|(_, p)| steam(&p)) {
+                    continue;
+                }
                 let r = match e.event {
                     EventType::ButtonPressed(b, _) => code(b).map(|c| Raw::Btn(c, true)),
                     EventType::ButtonReleased(b, _) => code(b).map(|c| Raw::Btn(c, false)),
