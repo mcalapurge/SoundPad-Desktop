@@ -2,12 +2,13 @@
 mod common;
 use common::{T, home};
 use eframe::egui::{Event, Key, Modifiers, PointerButton};
-use soundpad::engine::{BAR, MASTER, PPQ, SCENES, STEP, TRACKS, p};
+use soundpad::engine::{BAR, BUSES, MASTER, PPQ, SCENES, STEP, TRACKS, p};
 use soundpad::files::{self, Pcm};
 use soundpad::input::{Raw, btn};
 use soundpad::model::{Clip, Note};
 use soundpad::params;
 use soundpad::theory;
+use std::sync::{Arc, atomic::Ordering::Relaxed};
 
 fn tune() -> Clip {
     let mut c = Clip::new(BAR * 2, vec![]);
@@ -312,6 +313,122 @@ fn every_tab_of_the_sound_page_with_every_picture() {
     assert!(!t.a.s.t().drum());
 }
 
+// ---- effects, mixer, tape ----
+#[test]
+fn effects_are_chosen_moved_and_switched_off() {
+    let mut t = notes("fx");
+    t.a.goto("FX");
+    for k in 0..4 {
+        t.a.s.set(4, p::fx(k, 0), 0.0);
+    }
+    t.a.relayout();
+    t.tap("fx0");
+    t.pick("Delay");
+    t.a.relayout();
+    let kind = |t: &T, k: usize| params::FX[t.a.s.get(4, p::fx(k, 0)) as usize];
+    assert_eq!(kind(&t, 0), "Delay");
+    let on = t.a.s.on(4, p::fx(0, 1));
+    t.tap("on0");
+    assert_ne!(t.a.s.on(4, p::fx(0, 1)), on);
+    let (id, k) = (p::fx(0, 2 + 2), format!("p4.{}", p::fx(0, 2 + 2)));
+    let v = t.a.s.get(4, id);
+    t.focus(&k);
+    t.stick(if v > 0.5 { -1.0 } else { 1.0 });
+    let v2 = t.a.s.get(4, id);
+    assert_ne!(v, v2);
+    // the settings and the recorded movement go along
+    t.a.s.clip_mut().unwrap().lane(id)[0] = 0.25;
+    t.tap("dn0");
+    t.a.relayout();
+    assert_eq!((kind(&t, 0), kind(&t, 1), t.a.s.get(4, id + 10)), ("Empty", "Delay", v2));
+    assert_eq!(t.a.s.clip().unwrap().lanes[&(id + 10)][0], 0.25);
+    t.tap("up1");
+    t.a.relayout();
+    assert_eq!((kind(&t, 0), kind(&t, 1)), ("Delay", "Empty"));
+    t.tap("up0"); // nowhere to go
+    assert_eq!(kind(&t, 0), "Delay");
+    t.focus("fx0");
+    t.press(&[btn::X]);
+    assert_eq!(kind(&t, 0), "Empty");
+}
+
+#[test]
+fn every_control_of_the_mixer() {
+    let mut t = T::new("mixer");
+    t.a.goto("MIXER");
+    for b in 0..BUSES {
+        let mut all = vec![p::VOL];
+        all.extend(if b == MASTER { vec![p::LIM_GAIN] } else { vec![p::PAN] });
+        if b < TRACKS {
+            all.extend([p::SEND_A, p::SEND_B]);
+        }
+        for id in all {
+            let v = t.a.s.get(b, id);
+            t.focus(&format!("p{b}.{id}"));
+            t.stick(if v > 0.5 { -1.0 } else { 1.0 });
+            assert_ne!(t.a.s.get(b, id), v, "value {id} of {b}");
+        }
+        for (k, id) in [("m", p::MUTE), ("s", p::SOLO)] {
+            if b < TRACKS || (b != MASTER && k == "m") {
+                let v = t.a.s.on(b, id);
+                t.tap(&format!("{k}{b}"));
+                assert_ne!(t.a.s.on(b, id), v);
+                t.tap(&format!("{k}{b}"));
+                assert_eq!(t.a.s.on(b, id), v);
+            }
+        }
+    }
+    t.a.pick_bus(0);
+    t.tap("n3");
+    assert_eq!(t.a.s.bus, 3);
+    t.tap("n3");
+    assert_eq!(soundpad::pages::NAMES[t.a.at], "FX");
+}
+
+#[test]
+fn mute_and_solo_are_heard() {
+    let mut t = T::new("solo");
+    t.a.goto("MIXER");
+    t.press(&[btn::START]);
+    t.until("drums", |t| t.a.s.live.peak[0][0] > 0.05);
+    t.tap("m0");
+    t.until("muted", |t| t.a.s.live.peak[0][0] < 0.001);
+    t.tap("m0");
+    t.until("back", |t| t.a.s.live.peak[0][0] > 0.05);
+    t.tap("s1");
+    t.until("another one alone", |t| t.a.s.live.peak[0][0] < 0.001);
+}
+
+#[test]
+fn the_tape_machine() {
+    let mut t = T::new("tape");
+    t.a.goto("TAPE");
+    let on = t.a.s.on(MASTER, p::T_ON);
+    t.tap("on");
+    assert_ne!(t.a.s.on(MASTER, p::T_ON), on);
+    let mut seen = vec![];
+    for i in 0..5 {
+        t.tap(&format!("m{i}"));
+        assert!(t.a.s.on(MASTER, p::T_ON), "a machine turns the tape on");
+        let v: Vec<f32> = (p::T_DRIVE..=p::T_MIX).map(|i| t.a.s.get(MASTER, i)).collect();
+        assert!(!seen.contains(&v), "machine {i} is like another one");
+        seen.push(v);
+    }
+    for id in [p::T_DRIVE, p::T_BIAS, p::T_WOW, p::T_FLUTTER, p::T_HISS, p::T_AGE, p::T_MIX, p::LIM_GAIN, p::T_STOP] {
+        let v = t.a.s.get(MASTER, id);
+        t.focus(&format!("p{MASTER}.{id}"));
+        t.stick(if v > 0.5 { -1.0 } else { 1.0 });
+        assert_ne!(t.a.s.get(MASTER, id), v, "value {id}");
+    }
+    t.press(&[btn::START]);
+    t.until("sound", |t| t.a.s.live.peak[MASTER][0] > 0.05);
+    t.a.s.set(MASTER, p::T_HISS, 0.0);
+    t.tap("stop");
+    t.until("the reels stand", |t| t.a.s.live.peak[MASTER][0] < 0.01);
+    t.tap("stop");
+    t.until("they run again", |t| t.a.s.live.peak[MASTER][0] > 0.05);
+}
+
 // ---- pads and samples ----
 fn sound_file(t: &T, n: &str) -> std::path::PathBuf {
     let f = t.a.s.paths.home.join(n);
@@ -541,12 +658,18 @@ fn exporting_clips_without_a_timeline_and_cancelling() {
         let w = files::read_wav(&std::fs::read(f.unwrap().path()).unwrap()).unwrap();
         assert!(w.l.iter().any(|x| x.abs() > 0.01), "a silent file");
     }
-    t.a.s.p.tracks[4].clips[0].as_mut().unwrap().resize(BAR * 16);
-    t.tap("wav");
+    // the button, with an export that never ends by itself
+    let job = Arc::new(files::Progress::default());
+    t.a.s.busy = Some(job.clone());
     t.a.relayout();
     t.tap("stopx");
-    t.until("cancelled", |t| t.a.s.busy.is_none());
-    assert_eq!((t.a.s.message.as_str(), all(&t)), ("Export cancelled", 2));
+    assert!(job.cancelled.load(Relaxed));
+    t.a.s.busy = None;
+    t.a.relayout();
+    // a cancelled export leaves nothing behind
+    let x = files::Export { p: t.a.s.p.clone(), samples: t.a.s.samples.clone(), dir: t.a.s.paths.music.clone(), slots: [0; TRACKS], progress: job };
+    assert!(x.run(true).unwrap().is_empty());
+    assert_eq!(all(&t), 2);
     std::fs::remove_dir_all(&t.a.s.paths.music).unwrap();
     std::fs::write(&t.a.s.paths.music, "in the way").unwrap();
     t.tap("wav");

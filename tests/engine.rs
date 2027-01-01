@@ -175,7 +175,7 @@ fn impossible_samples_do_no_harm() {
             let mut e = E::new();
             e.send(Cmd::Sample(0, 0, Some(saw(rate, n))));
             e.drum(0, PLAIN);
-            e.run(0.3);
+            assert!(peak(&e.run(0.3)) < 1e-4, "{n} frames at rate {rate} are played");
         }
     }
     let mut e = E::new();

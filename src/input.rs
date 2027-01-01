@@ -337,13 +337,24 @@ impl Input {
         out.push(Ev::Act(a, true, false));
     }
     fn release(&mut self, s: Src, out: &mut Vec<Ev>) {
-        match self.held.remove(&s) {
-            Some(Ev::Pad(i, _)) => out.push(Ev::Pad(i, false)),
-            Some(Ev::Act(a, ..)) => {
+        let Some(was) = self.held.remove(&s) else { return };
+        // a key and a button can hold the same thing; it ends with the last of them
+        let last = !self.held.values().any(|e| *e == was);
+        match was {
+            Ev::Pad(i, _) if last => out.push(Ev::Pad(i, false)),
+            Ev::Act(a, ..) => {
                 if self.dir.is_some_and(|d| d.0 == s) {
-                    self.dir = None;
+                    // a direction that is still held goes on
+                    self.dir = self.held.iter().find_map(|(s, e)| match e {
+                        Ev::Act(a, ..) if *a <= Act::Right => Some((*s, *a)),
+                        _ => None,
+                    });
+                    self.since = self.now;
+                    self.next = self.now + 320;
                 }
-                out.push(Ev::Act(a, false, false));
+                if last {
+                    out.push(Ev::Act(a, false, false));
+                }
             }
             _ => {}
         }

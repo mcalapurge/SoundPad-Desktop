@@ -10,5 +10,5 @@ File windows only open in Desktop Mode. Gaming Mode saves project files to Music
 To remove it, delete this folder and ~/.local/share/applications/app.soundpad.desktop.
 Your projects are in ~/.local/share/SoundPad.
 
-This is beta software and comes without any warranty. It is not signed.
+This is alpha software and comes without any warranty. It is not signed.
 https://github.com/mcalapurge/SoundPad-Desktop
