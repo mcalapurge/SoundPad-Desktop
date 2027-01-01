@@ -38,7 +38,11 @@ impl Paths {
 }
 /// SteamOS, on a Steam Deck or another handheld.
 pub fn steamos() -> bool {
-    cfg!(target_os = "linux") && std::fs::read_to_string("/etc/os-release").is_ok_and(|s| s.lines().any(|l| l.trim_matches('"') == "ID=steamos"))
+    cfg!(target_os = "linux") && std::fs::read_to_string("/etc/os-release").is_ok_and(|s| os_id(&s) == "steamos")
+}
+/// The ID in an os-release file, which may be in quotes.
+pub fn os_id(release: &str) -> &str {
+    release.lines().find_map(|l| l.trim().strip_prefix("ID=")).unwrap_or("").trim_matches(['"', '\''])
 }
 /// The Gaming Mode of SteamOS shows one window only, so file windows of the system would stay hidden.
 pub fn gaming_mode() -> bool {

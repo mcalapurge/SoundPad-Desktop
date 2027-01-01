@@ -117,7 +117,21 @@ pub enum Raw {
     Btn(Btn, bool),
     Axis(u8, f32),
     Gone,
+    /// Another gamepad takes over: whatever the old one held is let go.
+    Switch,
     Name(bool),
+}
+/// Steam adds a gamepad of its own that repeats the real one; using both would double every press.
+#[derive(Default)]
+pub struct Source {
+    steam: bool,
+}
+impl Source {
+    /// Whether to listen to an event of a gamepad, and whether that means switching to another one.
+    pub fn hear(&mut self, from_steam: bool, steam_is_there: bool) -> (bool, bool) {
+        let switch = std::mem::replace(&mut self.steam, steam_is_there) != steam_is_there;
+        (from_steam || !steam_is_there, switch)
+    }
 }
 
 pub struct Input {
@@ -217,7 +231,7 @@ impl Input {
                     _ => return None,
                 })
             };
-            // Steam adds a gamepad of its own that repeats the real one; using both would double every press
+            let mut source = Source::default();
             let steam = |g: &gilrs::Gamepad| (g.vendor_id(), g.product_id()) == (Some(0x28de), Some(0x11ff));
             let _ = tx.send(Raw::Name(g.gamepads().next().is_some()));
             loop {
@@ -228,7 +242,11 @@ impl Input {
                     }
                     continue;
                 };
-                if !steam(&g.gamepad(e.id)) && g.gamepads().any(|(_, p)| steam(&p)) {
+                let (hear, switch) = source.hear(steam(&g.gamepad(e.id)), g.gamepads().any(|(_, p)| steam(&p)));
+                if switch && tx.send(Raw::Switch).is_err() {
+                    return;
+                }
+                if !hear {
                     continue;
                 }
                 let r = match e.event {
@@ -252,7 +270,7 @@ impl Input {
     pub fn poll(&mut self, front: bool, playing: impl Fn() -> bool, out: &mut Vec<Ev>) {
         let Some(rx) = self.rx.take() else { return };
         while let Ok(r) = rx.try_recv() {
-            if front || matches!(r, Raw::Name(_) | Raw::Gone) {
+            if front || matches!(r, Raw::Name(_) | Raw::Gone | Raw::Switch) {
                 self.raw(r, playing(), out);
             }
         }
@@ -287,6 +305,7 @@ impl Input {
                 self.clear(out);
                 self.pad = false;
             }
+            Raw::Switch => self.clear(out),
             Raw::Name(on) => self.pad = on,
         }
     }

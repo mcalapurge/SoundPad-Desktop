@@ -230,6 +230,13 @@ fn imports_at_the_same_time_keep_their_own_files() {
     assert_eq!(all.iter().collect::<std::collections::HashSet<_>>().len(), 12);
 }
 
+#[test]
+fn steamos_is_recognised() {
+    for (t, id) in [("NAME=\"SteamOS\"\nID=steamos\nID_LIKE=arch\n", "steamos"), ("ID=\"steamos\"", "steamos"), ("ID='steamos'\r\n", "steamos"), ("ID_LIKE=steamos\nID=arch", "arch"), ("", "")] {
+        assert_eq!(soundpad::files::os_id(t), id, "{t}");
+    }
+}
+
 /// Both directions with the Android app's own code; see tools/exchange.sh.
 #[test]
 fn exchange_with_android() {
