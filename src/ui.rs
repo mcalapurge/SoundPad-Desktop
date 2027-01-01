@@ -786,8 +786,14 @@ impl App {
     }
     pub fn file_to_save(&mut self, title: &str, name: &str, what: &str, ends: &[&str]) -> Option<PathBuf> {
         if self.gaming {
-            let dir = &self.s.paths.music;
-            return std::fs::create_dir_all(dir).is_ok().then(|| crate::files::unused(dir, name));
+            let dir = self.s.paths.music.clone();
+            return match std::fs::create_dir_all(&dir) {
+                Ok(()) => Some(crate::files::unused(&dir, name)),
+                Err(e) => {
+                    self.s.say(format!("Could not save to {}: {e}", dir.display()));
+                    None
+                }
+            };
         }
         self.answer.take().or_else(|| rfd::FileDialog::new().set_title(title).set_file_name(name).add_filter(what, ends).save_file())
     }
