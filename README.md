@@ -5,7 +5,7 @@
 The desktop version of [SoundPad for Android](https://github.com/mcalapurge/SoundPad-Android): a groovebox and small DAW for the ROG Ally, other Windows PCs, SteamOS handhelds and the Mac. It plays with a gamepad, touch, mouse or keyboard, and shares its projects with the Android app.
 
 > [!WARNING]
-> **The downloads are not signed or notarised**, because that needs paid certificates from Microsoft and Apple. Windows and macOS will warn you before the first start; SteamOS does not check. This is beta software and comes without any warranty. If you would rather not trust an unsigned program, build it from this source.
+> **The downloads are not signed or notarised**, because that needs paid certificates from Microsoft and Apple. Windows and macOS will warn you before the first start; SteamOS does not check. This is alpha software and comes without any warranty. If you would rather not trust an unsigned program, build it from this source.
 
 > [!NOTE]
 > **This project is in no way associated with Ableton, Image-Line (FL Studio), Roland, ASUS, Microsoft, Valve, Apple or any other maker of music gear, software or devices.** Names such as 303, 808, 909 and JP only describe the kind of sound.
@@ -62,7 +62,7 @@ File windows only open in Desktop Mode. In Gaming Mode, **Save to a file...** wr
 
 ## Moving projects between devices
 
-SETUP > Project > **Save to a file...** writes a `.soundpad` file with the project and its samples. Open it on the other device with **Open a file...**, or drop it on the window. A sample never replaces a different one of the same name. The Android app needs version 1.1 or newer.
+SETUP > Project > **Save to a file...** writes a `.soundpad` file with the project and its samples. Open it on the other device with **Open a file...**, or drop it on the window. A sample never replaces a different one of the same name.
 
 ## Controls
 
@@ -95,8 +95,10 @@ Building the downloads needs, once: `rustup target add aarch64-apple-darwin x86_
 
 The second and third need the [Android project](https://github.com/mcalapurge/SoundPad-Android) next to this folder, named `SoundPad`.
 
-    cargo test                                    # logic, files, and the whole app without a window
+    cargo test                                    # sound, logic, files, and every page of the app without a window
     tools/exchange.sh                             # project files in both directions, with the Android code
     cargo run --release --example compare -- ../SoundPad/app/src/main/cpp/engine.h
     cargo run --release --example soak -- 10      # real sound output, counts dropouts
     cargo run --release --example pads -- 10      # prints what the gamepad does
+
+GitHub runs the tests on Windows, Linux and Mac for every pull request, and compares the two engines.

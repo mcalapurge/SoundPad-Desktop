@@ -500,7 +500,7 @@ impl Core {
                 self.quiet_all();
                 for t in &mut self.tr {
                     t.drums.all_off();
-                    t.synth.all_off();
+                    t.synth.cut();
                 }
             }
             Cmd::Clip(t, s, c) => self.clips[t][s] = c,

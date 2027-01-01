@@ -1052,7 +1052,7 @@ impl App {
             self.fingers = false;
         }
     }
-    fn drop_file(&mut self, f: PathBuf) {
+    pub fn drop_file(&mut self, f: PathBuf) {
         let bundle = f.extension().is_some_and(|x| x.eq_ignore_ascii_case(crate::files::BUNDLE) || x.eq_ignore_ascii_case("json"));
         if bundle {
             pages::setup::keep(self, move |a| a.s.open_bundle(&f));
