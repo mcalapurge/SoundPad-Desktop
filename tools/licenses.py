@@ -5,7 +5,7 @@ from pathlib import Path
 
 root = Path(__file__).parent.parent
 used, crates = set(), {}
-for t in ("aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-gnu"):
+for t in ("aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-gnu", "x86_64-unknown-linux-gnu"):
     out = subprocess.check_output(["cargo", "tree", "-e", "normal", "--prefix", "none", "--target", t, "--format", "{p}"], cwd=root, text=True)
     used |= {tuple(l.split()[:2]) for l in out.splitlines() if l.strip()}
 for p in json.loads(subprocess.check_output(["cargo", "metadata", "--format-version", "1"], cwd=root))["packages"]:

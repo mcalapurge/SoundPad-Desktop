@@ -62,7 +62,7 @@ pub fn cancel(a: &mut App) {
 fn show_folder(a: &mut App) {
     let dir = a.s.paths.music.clone();
     let cmd = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-    if !a.reveal || std::fs::create_dir_all(&dir).is_err() || std::process::Command::new(cmd).arg(&dir).spawn().is_err() {
+    if !a.reveal || a.gaming || std::fs::create_dir_all(&dir).is_err() || std::process::Command::new(cmd).arg(&dir).spawn().is_err() {
         a.s.say(format!("The folder is {}", dir.display()));
     }
 }
