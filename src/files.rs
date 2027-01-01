@@ -341,7 +341,9 @@ impl Export {
     /// Returns the names of the files.
     pub fn run(&self, stems: bool) -> Res<Vec<String>> {
         fs::create_dir_all(&self.dir).map_err(err)?;
-        let base = format!("{} {}", clean(&self.p.name, 60, "SoundPad"), chrono::Local::now().format("%Y-%m-%d %H%M%S"));
+        // two exports in the same second get names of their own, so cancelling one never removes the other
+        let first = format!("{} {}.wav", clean(&self.p.name, 60, "SoundPad"), chrono::Local::now().format("%Y-%m-%d %H%M%S"));
+        let base = unused(&self.dir, &first).file_stem().unwrap_or_default().to_string_lossy().into_owned();
         let song = self.p.song_bars() > 0;
         let used = |t: &usize| if song { !self.p.tracks[*t].blocks.is_empty() } else { self.clip(*t).is_some() };
         let mut jobs = vec![None];

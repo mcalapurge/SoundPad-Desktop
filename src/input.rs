@@ -302,10 +302,10 @@ impl Input {
                 self.turn = if r.abs() < 0.15 { 0.0 } else { r };
             }
             Raw::Gone => {
-                self.clear(out);
+                self.let_go(false, out);
                 self.pad = false;
             }
-            Raw::Switch => self.clear(out),
+            Raw::Switch => self.let_go(false, out),
             Raw::Name(on) => self.pad = on,
         }
     }
@@ -388,11 +388,14 @@ impl Input {
     }
     /// Lets go of everything.
     pub fn clear(&mut self, out: &mut Vec<Ev>) {
-        let all: Vec<Src> = self.held.keys().copied().collect();
+        self.let_go(true, out);
+    }
+    /// When only the gamepad goes away, keys of the keyboard stay held.
+    fn let_go(&mut self, keys: bool, out: &mut Vec<Ev>) {
+        let all: Vec<Src> = self.held.keys().filter(|s| keys || !matches!(s, Src::Key(_))).copied().collect();
         all.into_iter().for_each(|s| self.release(s, out));
         self.sticks.clear();
         self.axes = [0.0; 4];
-        self.dir = None;
         self.turn = 0.0;
     }
 }

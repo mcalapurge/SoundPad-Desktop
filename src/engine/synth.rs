@@ -72,6 +72,8 @@ struct Voice {
     drift: f32,
     key: i32,
     gate: bool,
+    /// Ends at once, however long its release is.
+    cut: bool,
     age: u32,
 }
 impl Voice {
@@ -114,6 +116,7 @@ impl Default for Synth {
             drift: rng.bi(),
             key: -1,
             gate: false,
+                cut: false,
             age: 0,
         });
         Synth { v, rng, clock: 0, held: Vec::with_capacity(32), last: 60.0, l1: Lfo::default(), l2: Lfo { r: Rng(99), ..Lfo::default() } }
@@ -134,6 +137,7 @@ impl Synth {
         o.note = key as f32;
         o.vel = vel;
         o.gate = true;
+        o.cut = false;
         self.clock += 1;
         o.age = self.clock;
         if !slide && mode != 1 {
@@ -223,6 +227,11 @@ impl Synth {
         self.held.clear();
         self.v.iter_mut().for_each(Voice::release);
     }
+    /// All sound off.
+    pub fn cut(&mut self) {
+        self.all_off();
+        self.v.iter_mut().for_each(|o| o.cut = true);
+    }
 
     /// Adds one block. `q` are the smoothed values, `t` the exact ones for switches.
     pub fn render(&mut self, q: &[f32; NP], t: &[f32; NP], beat: f64, out_l: &mut Buf, out_r: &mut Buf) {
@@ -247,7 +256,7 @@ impl Synth {
             let (mut pm, mut l, mut r) = ([0.0; BL], [0.0; BL], [0.0; BL]);
             o.cur += (o.note - o.cur) * glide;
             let e = o.fil.step(q[p::FIL_A], q[p::FIL_D], q[p::FIL_S], q[p::FIL_R]);
-            let a = o.amp.step(q[p::AMP_A], q[p::AMP_D], q[p::AMP_S], q[p::AMP_R]);
+            let a = o.amp.step(q[p::AMP_A], q[p::AMP_D], q[p::AMP_S], if o.cut { 0.0 } else { q[p::AMP_R] });
             let pitch = o.cur
                 + md[D_PITCH] * md[D_PITCH] * if md[D_PITCH] < 0.0 { -12.0 } else { 12.0 }
                 + q[p::ENV_PITCH] * q[p::ENV_PITCH].abs() * e * 36.0
