@@ -3,7 +3,7 @@ use eframe::egui::{self, Event, Key, Modifiers, MouseWheelUnit, PointerButton, R
 use soundpad::engine::{BAR, BUSES, MASTER, STEP, TRACKS, p};
 use soundpad::files::{Paths, Pcm, read_wav, write_wav};
 use soundpad::gfx::{self, Gfx, View};
-use soundpad::input::{Act, Raw, btn};
+use soundpad::input::{Act, Raw, Source, btn};
 use soundpad::model::Project;
 use soundpad::params;
 use soundpad::rng::Random;
@@ -437,6 +437,49 @@ fn samples_are_imported_and_travel_in_a_file() {
     u.press(&[btn::A]);
     assert_eq!(u.a.s.p.json(), want);
     assert_eq!(u.a.s.samples.names(), ["My Snap.wav"]);
+}
+
+#[test]
+fn gaming_mode_opens_no_file_windows() {
+    let mut t = T::new("gaming");
+    t.a.gaming = true;
+    t.a.goto("SETUP");
+    for _ in 0..2 {
+        t.focus("fsave");
+        t.press(&[btn::A]);
+    }
+    let n = std::fs::read_dir(&t.a.s.paths.music).unwrap().filter(|f| f.as_ref().unwrap().path().extension().is_some_and(|e| e == "soundpad")).count();
+    assert_eq!(n, 2); // the first one is not overwritten
+    let was = t.a.s.p.json();
+    t.focus("fopen");
+    t.press(&[btn::A]);
+    assert_eq!(t.a.s.p.json(), was);
+    // a folder that cannot be made gives a message
+    std::fs::remove_dir_all(&t.a.s.paths.music).unwrap();
+    std::fs::write(&t.a.s.paths.music, "in the way").unwrap();
+    t.focus("fsave");
+    t.press(&[btn::A]);
+    assert!(t.a.s.message.starts_with("Could not save"), "{}", t.a.s.message);
+}
+
+#[test]
+fn steam_gamepad_takes_over_from_the_real_one() {
+    let mut s = Source::default();
+    assert_eq!(s.hear(false, false), (true, false));
+    assert_eq!(s.hear(true, true), (true, true)); // Steam's pad arrives
+    assert_eq!(s.hear(false, true), (false, false)); // the real one is not heard any more
+    assert_eq!(s.hear(true, true), (true, false));
+    assert_eq!(s.hear(false, false), (true, true)); // and is again once Steam's is gone
+    // what the old one held is let go
+    let mut t = T::new("switch");
+    let at = t.a.at;
+    t.tx.send(Raw::Btn(btn::RIGHT, true)).unwrap();
+    t.tx.send(Raw::Axis(3, 1.0)).unwrap();
+    t.frames(2);
+    assert!(t.a.input.holding());
+    t.tx.send(Raw::Switch).unwrap();
+    t.frames(2);
+    assert!(!t.a.input.holding() && t.a.at == at);
 }
 
 #[test]

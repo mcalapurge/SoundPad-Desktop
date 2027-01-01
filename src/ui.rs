@@ -549,6 +549,8 @@ pub struct App {
     pub answer: RefCell<Option<PathBuf>>,
     /// Whether folders may be shown in the system's file manager.
     pub reveal: bool,
+    /// See [`crate::files::gaming_mode`].
+    pub gaming: bool,
     front: bool,
     shift: bool,
 }
@@ -585,6 +587,7 @@ impl App {
             full: None,
             answer: RefCell::default(),
             reveal: true,
+            gaming: crate::files::gaming_mode(),
             front: true,
             shift: false,
         };
@@ -774,10 +777,24 @@ impl App {
         }
     }
     /// Asks for a file to open. Filters are a name and endings.
-    pub fn file_to_open(&self, title: &str, what: &str, ends: &[&str]) -> Option<PathBuf> {
+    pub fn file_to_open(&mut self, title: &str, what: &str, ends: &[&str]) -> Option<PathBuf> {
+        if self.gaming {
+            self.s.say("Files are opened in Desktop Mode");
+            return None;
+        }
         self.answer.take().or_else(|| rfd::FileDialog::new().set_title(title).add_filter(what, ends).pick_file())
     }
-    pub fn file_to_save(&self, title: &str, name: &str, what: &str, ends: &[&str]) -> Option<PathBuf> {
+    pub fn file_to_save(&mut self, title: &str, name: &str, what: &str, ends: &[&str]) -> Option<PathBuf> {
+        if self.gaming {
+            let dir = self.s.paths.music.clone();
+            return match std::fs::create_dir_all(&dir) {
+                Ok(()) => Some(crate::files::unused(&dir, name)),
+                Err(e) => {
+                    self.s.say(format!("Could not save to {}: {e}", dir.display()));
+                    None
+                }
+            };
+        }
         self.answer.take().or_else(|| rfd::FileDialog::new().set_title(title).set_file_name(name).add_filter(what, ends).save_file())
     }
 

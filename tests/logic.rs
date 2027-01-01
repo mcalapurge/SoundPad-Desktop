@@ -173,6 +173,70 @@ fn a_bundle_cannot_write_outside_the_sample_folder() {
     assert!(!d.join("a/evil.wav").exists() && !d.join("a/b/evil.wav").exists() && !d.join("evil.wav").exists());
 }
 
+#[test]
+fn damaged_bundles_are_refused() {
+    use std::io::Write;
+    let d = dir("damaged");
+    let s = Samples::new(d.join("s"));
+    write_wav(&d.join("t.wav"), &tone(300.0)).unwrap();
+    let good = std::fs::read(d.join("t.wav")).unwrap();
+    let make = |names: usize, b: &[u8]| {
+        let f = d.join("x.soundpad");
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&f).unwrap());
+        let o = zip::write::SimpleFileOptions::default();
+        z.start_file("project.json", o).unwrap();
+        z.write_all(presets::demo().json().as_bytes()).unwrap();
+        for i in 0..names {
+            z.start_file(format!("samples/{i}.wav"), o).unwrap();
+            z.write_all(b).unwrap();
+        }
+        z.finish().unwrap();
+        f
+    };
+    for rate in [-48000i32, 0, 999, i32::MAX] {
+        let mut b = good.clone();
+        b[24..28].copy_from_slice(&rate.to_le_bytes());
+        assert!(read_bundle(&make(1, &b), &s).is_err(), "{rate}");
+    }
+    assert!(read_bundle(&make(129, &good), &s).is_err());
+    assert!(s.names().is_empty());
+    assert!(read_bundle(&make(128, &good), &s).is_ok());
+}
+
+#[test]
+fn a_missing_sample_is_not_left_out_silently() {
+    let d = dir("missing");
+    let mut p = presets::demo();
+    p.tracks[0].samples[2] = Some("Gone.wav".into());
+    let f = d.join("x.soundpad");
+    std::fs::write(&f, "older").unwrap();
+    assert!(write_bundle(&f, &p, &Samples::new(d.join("s"))).unwrap_err().contains("Gone is missing"));
+    assert_eq!(std::fs::read(&f).unwrap(), b"older");
+}
+
+#[test]
+fn imports_at_the_same_time_keep_their_own_files() {
+    let d = dir("many");
+    let s = Samples::new(d.join("s"));
+    let all: Vec<_> = (0..12)
+        .map(|i| {
+            let (s, from) = (s.clone(), d.join(format!("{i}")));
+            std::fs::create_dir_all(&from).unwrap();
+            write_wav(&from.join("Hit.wav"), &tone(200.0 + i as f32)).unwrap();
+            std::thread::spawn(move || s.import(&from.join("Hit.wav")).unwrap())
+        })
+        .collect();
+    let all: Vec<String> = all.into_iter().map(|t| t.join().unwrap()).collect();
+    assert_eq!(all.iter().collect::<std::collections::HashSet<_>>().len(), 12);
+}
+
+#[test]
+fn steamos_is_recognised() {
+    for (t, id) in [("NAME=\"SteamOS\"\nID=steamos\nID_LIKE=arch\n", "steamos"), ("ID=\"steamos\"", "steamos"), ("ID='steamos'\r\n", "steamos"), ("ID_LIKE=steamos\nID=arch", "arch"), ("", "")] {
+        assert_eq!(soundpad::files::os_id(t), id, "{t}");
+    }
+}
+
 /// Both directions with the Android app's own code; see tools/exchange.sh.
 #[test]
 fn exchange_with_android() {
