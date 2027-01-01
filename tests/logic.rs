@@ -283,3 +283,16 @@ fn every_kind_of_chord_has_a_name_and_notes() {
         }
     }
 }
+
+#[test]
+fn exports_at_the_same_moment_keep_their_own_files() {
+    let d = dir("reserve");
+    std::fs::create_dir_all(&d).unwrap();
+    std::fs::write(d.join("Song.wav"), "an older export").unwrap();
+    let all: Vec<_> = (0..16).map(|_| d.clone()).map(|d| std::thread::spawn(move || soundpad::files::reserve(&d, "Song.wav").unwrap())).collect();
+    let names: std::collections::HashSet<_> = all.into_iter().map(|t| t.join().unwrap()).collect();
+    assert_eq!(names.len(), 16);
+    assert!(!names.contains(&d.join("Song.wav")));
+    names.iter().for_each(|f| std::fs::remove_file(f).unwrap()); // what cancelling does
+    assert_eq!(std::fs::read_to_string(d.join("Song.wav")).unwrap(), "an older export");
+}
