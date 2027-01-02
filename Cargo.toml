@@ -2,6 +2,7 @@
 name = "soundpad"
 version = "0.1.0-alpha"
 edition = "2024"
+license = "MIT"
 description = "SoundPad for Windows, SteamOS and Mac: a groovebox and small DAW for gamepad, touch, mouse and keyboard"
 
 [lib]

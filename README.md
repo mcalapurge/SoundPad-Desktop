@@ -108,3 +108,7 @@ The second and third need the [Android project](https://github.com/mcalapurge/So
     cargo run --release --example pads -- 10      # prints what the gamepad does
 
 GitHub runs the tests on Windows, Linux and Mac for every pull request, and compares the two engines.
+
+## Licence
+
+[MIT](LICENSE). Dependencies keep their own licences. See [THIRD-PARTY.txt](assets/THIRD-PARTY.txt).
