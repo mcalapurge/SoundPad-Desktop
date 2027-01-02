@@ -48,6 +48,22 @@ A change to the project format or the sound engine has to be made in all three.
 
 Written in Rust with [egui](https://github.com/emilk/egui) for the screen and [cpal](https://github.com/RustAudio/cpal) for sound. The synth engine is a port of the Android app's C++ engine and gives the same samples, bit for bit, in 109 test scenes.
 
+## Build from source
+
+Install Git and [stable Rust](https://rustup.rs/). Use the native build tools for your system.
+
+- **Windows** — Install Visual Studio Build Tools with **Desktop development with C++** and the Windows SDK.
+- **macOS** — Install the Xcode command line tools with `xcode-select --install`.
+- **Linux** — Install a C compiler, pkg-config and the ALSA and udev development libraries. On Debian or Ubuntu run `sudo apt install build-essential pkg-config libasound2-dev libudev-dev`.
+
+```sh
+git clone https://github.com/mcalapurge/SoundPad-Desktop.git
+cd SoundPad-Desktop
+cargo run --locked --release
+```
+
+Cargo builds and starts SoundPad. On later runs you can start `target/release/SoundPad` directly, or `target\release\SoundPad.exe` on Windows.
+
 ## Platform notes
 
 **Windows, including the ROG Ally** (64-bit, processor with AVX2)
@@ -58,13 +74,13 @@ It opens full screen; F11 or SETUP > Options changes that.
 
 **SteamOS 3** on a Steam Deck, ROG Ally or other handheld, and other 64-bit Linux (processor with AVX2, glibc 2.35 or newer)
 
-In Gaming Mode, choose a controller layout of the **Gamepad** kind.
+In Desktop Mode, add the compiled executable to Steam with **Games > Add a Non-Steam Game**. In Gaming Mode, choose a controller layout of the **Gamepad** kind.
 
 File windows only open in Desktop Mode. In Gaming Mode, **Save to a file...** writes to `Music/SoundPad` without asking.
 
 **Mac** (macOS 12 or newer, Apple silicon or Intel with AVX2)
 
-Use the command under [Build](#build) to start SoundPad.
+Run the same Cargo command on Apple silicon and Intel Macs.
 
 **What has been tested:** the Mac version on an Apple silicon Mac, and its Intel part there through Rosetta. The Windows version has only been run in Wine so far, not on real Windows or a ROG Ally. The SteamOS version has been run on Arch Linux, which SteamOS is based on, in an emulated PC: windows on X11 and Wayland, sound through PipeWire, and virtual gamepads including the one Steam adds. It has not been run on SteamOS itself or on a Steam Deck. No version has been tried with a physical gamepad or touchscreen yet. Reports are welcome.
 
@@ -97,13 +113,9 @@ Projects, samples and settings are in `%APPDATA%\SoundPad` on Windows, `~/.local
 
 A .soundpad project can contain up to 128 WAV samples. The expanded project must fit in 256 MiB, including at most 64 MiB of JSON and 128 MiB per sample. Keep the original if a larger project needs to be split.
 
-## Build
-
-Install [Rust](https://rustup.rs/) and run `cargo run --locked` from the project folder.
-
 ## Checks
 
-The second and third need the [Android project](https://github.com/mcalapurge/SoundPad-Android) next to this folder, named `SoundPad`.
+Run these commands from the desktop project folder. The second and third need the [Android project](https://github.com/mcalapurge/SoundPad-Android) next to this folder, named `SoundPad`.
 
     cargo test                                    # sound, logic, files, and every page of the app without a window
     tools/exchange.sh                             # project files in both directions, with the Android code
