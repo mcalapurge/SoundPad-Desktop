@@ -362,10 +362,11 @@ pub fn read_bundle(f: &Path, s: &Samples) -> Res<Project> {
     let mut staged = Vec::new();
     for i in 0..z.len() {
         let e = z.by_index(i).map_err(err)?;
-        if e.name() == "project.json" || (e.name() == "samples/" && e.size() == 0) {
+        let name = e.name().map_err(err)?;
+        if name == "project.json" || (name == "samples/" && e.size() == 0) {
             continue;
         }
-        let n = e.name().strip_prefix("samples/").filter(|n| valid_name(n)).ok_or("Invalid project entry")?.to_string();
+        let n = name.strip_prefix("samples/").filter(|n| valid_name(n)).ok_or("Invalid project entry")?.to_string();
         if staged.len() >= TRACKS * PADS {
             return Err("Too many samples".into());
         }
