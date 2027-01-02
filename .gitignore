@@ -1,9 +1,28 @@
+# Rust builds and desktop packages
 target/
-.DS_Store
-._*
 dist/
 
-# Local credentials and logs
+# Local tools and editor files
+.idea/
+*.iml
+.playwright-mcp/
+*.swp
+*.swo
+__pycache__/
+*.pyc
+.DS_Store
+._*
+
+# Local projects, temporary files and profiling
+*.soundpad
+*.soundpad.bak
+*.part
+*.tmp
+*.profraw
+*.profdata
+*.log
+
+# Local credentials and signing keys
 .env
 .env.*
 !.env.example
@@ -14,4 +33,3 @@ dist/
 *.jks
 *.keystore
 keystore.properties
-*.log
