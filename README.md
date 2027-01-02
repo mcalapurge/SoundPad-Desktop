@@ -103,7 +103,13 @@ In play mode the gamepad plays 12 pads and the keyboard 16 (`Z`-`V`, `A`-`F`, `Q
 
 Projects, samples and settings are in `%APPDATA%\SoundPad` on Windows, `~/.local/share/SoundPad` on SteamOS and `~/Library/Application Support/SoundPad` on the Mac. Exports go to `Music/SoundPad`. Set `SOUNDPAD_HOME` to use another folder.
 
+## Project file limits
+
+A .soundpad project can contain up to 128 WAV samples. The expanded project must fit in 256 MiB, including at most 64 MiB of JSON and 128 MiB per sample. Keep the original if a larger project needs to be split.
+
 ## Build
+
+For signed Windows and notarized macOS downloads see [Desktop signing](SIGNING.md).
 
     cargo run --release          # on this computer
     tools/pack.sh                # all downloads, on a Mac

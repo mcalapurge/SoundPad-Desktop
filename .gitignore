@@ -2,3 +2,16 @@ target/
 .DS_Store
 ._*
 dist/
+
+# Local credentials and logs
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+keystore.properties
+*.log
