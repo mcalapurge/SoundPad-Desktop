@@ -3420,6 +3420,7 @@ dependencies = [
  "rtrb",
  "serde_json",
  "symphonia",
+ "tempfile",
  "winresource",
  "zip",
 ]

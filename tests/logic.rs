@@ -169,7 +169,7 @@ fn a_bundle_cannot_write_outside_the_sample_folder() {
     write_wav(&d.join("t.wav"), &tone(300.0)).unwrap();
     z.write_all(&std::fs::read(d.join("t.wav")).unwrap()).unwrap();
     z.finish().unwrap();
-    let _ = read_bundle(&f, &Samples::new(d.join("a/b/samples")));
+    assert!(read_bundle(&f, &Samples::new(d.join("a/b/samples"))).is_err());
     assert!(!d.join("a/evil.wav").exists() && !d.join("a/b/evil.wav").exists() && !d.join("evil.wav").exists());
 }
 

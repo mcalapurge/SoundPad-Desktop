@@ -1,5 +1,5 @@
 //! Everything on disk: settings, WAV files, the player's samples, project bundles and exports.
-use crate::engine::{BAR, Cmd, Engine, MASTER, SR, Sample, PADS, TRACKS};
+use crate::engine::{BAR, Cmd, Engine, MASTER, PADS, SR, Sample, TRACKS};
 use crate::model::Project;
 use crate::params::round;
 use crate::studio::load_all;
@@ -67,8 +67,12 @@ pub fn reserve(dir: &Path, name: &str) -> Res<PathBuf> {
 }
 /// Writes next to the old file first, so a crash never leaves half a file.
 pub fn write_safe(f: &Path, data: &[u8]) -> Res<()> {
-    let tmp = f.with_extension("tmp");
-    fs::write(&tmp, data).and_then(|_| fs::rename(&tmp, f)).map_err(err)
+    let mut tmp = temporary(f)?;
+    tmp.write_all(data).map_err(err)?;
+    tmp.persist(f).map(|_| ()).map_err(err)
+}
+fn temporary(f: &Path) -> Res<tempfile::NamedTempFile> {
+    tempfile::NamedTempFile::new_in(f.parent().unwrap_or(Path::new("."))).map_err(err)
 }
 /// Letters, digits, spaces, _ and - only, as on Android.
 pub fn clean(s: &str, max: usize, or: &str) -> String {
@@ -143,7 +147,7 @@ pub fn write_wav(f: &Path, p: &Pcm) -> Res<()> {
 /// Rates a real recording can have; a sample with another one is damaged.
 const RATES: std::ops::RangeInclusive<u32> = 1000..=768_000;
 /// Reads only what [`write_wav`] and the Android app write.
-pub fn read_wav(b: &[u8]) -> Res<Pcm> {
+fn wav_rate(b: &[u8]) -> Res<u32> {
     if b.len() < 50 || &b[..4] != b"RIFF" || b[22] != 2 || b[34] != 24 {
         return Err("Not a SoundPad sample".into());
     }
@@ -151,6 +155,10 @@ pub fn read_wav(b: &[u8]) -> Res<Pcm> {
     if !RATES.contains(&rate) {
         return Err("This sample is damaged".into());
     }
+    Ok(rate)
+}
+pub fn read_wav(b: &[u8]) -> Res<Pcm> {
+    let rate = wav_rate(b)?;
     let s = |c: &[u8]| (i32::from_le_bytes([0, c[0], c[1], c[2]]) >> 8) as f32 / 8388608.0;
     let (l, r) = b[44..].chunks_exact(6).map(|c| (s(&c[..3]), s(&c[3..]))).unzip();
     Ok(Pcm { l, r, rate })
@@ -170,7 +178,13 @@ impl Samples {
         Samples { dir, cache: Arc::default(), naming: Arc::default() }
     }
     pub fn names(&self) -> Vec<String> {
-        let mut n: Vec<String> = fs::read_dir(&self.dir).into_iter().flatten().flatten().filter_map(|e| e.file_name().into_string().ok()).filter(|n| n.ends_with(".wav") && !n.starts_with('.')).collect();
+        let mut n: Vec<String> = fs::read_dir(&self.dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| e.file_name().into_string().ok())
+            .filter(|n| n.ends_with(".wav") && !n.starts_with('.'))
+            .collect();
         n.sort();
         n
     }
@@ -204,10 +218,23 @@ impl Samples {
         Ok(name)
     }
     /// Stores a sample that came with a project. One that is already here is used as it is.
-    fn adopt(&self, name: &str, data: &[u8]) -> Res<String> {
-        read_wav(data)?;
+    fn adopt(&self, name: &str, data: tempfile::NamedTempFile) -> Res<String> {
         let title = clean(name.trim_end_matches(".wav"), 40, "Sample");
-        let same = |n: &String| fs::read(self.path(n)).is_ok_and(|b| b == data);
+        let same = |n: &String| -> bool {
+            let Ok(mut existing) = fs::File::open(self.path(n)) else { return false };
+            let Ok(mut staged) = data.reopen() else { return false };
+            let mut left = [0; 16384];
+            let mut right = [0; 16384];
+            while let Ok(n) = staged.read(&mut left) {
+                if n == 0 {
+                    return matches!(existing.read(&mut right), Ok(0));
+                }
+                if existing.read_exact(&mut right[..n]).is_err() || left[..n] != right[..n] {
+                    return false;
+                }
+            }
+            false
+        };
         let _one = self.naming.lock().unwrap_or_else(|e| e.into_inner());
         let first = format!("{title}.wav");
         if same(&first) {
@@ -217,7 +244,7 @@ impl Samples {
             return Ok(n);
         }
         let n = self.free_name(&title);
-        fs::write(self.path(&n), data).map_err(err)?;
+        data.persist_noclobber(self.path(&n)).map_err(err)?;
         Ok(n)
     }
 }
@@ -272,50 +299,86 @@ const MAX_PROJECT: u64 = 64 << 20;
 const MAX_SAMPLE: u64 = 128 << 20;
 
 pub fn write_bundle(f: &Path, p: &Project, s: &Samples) -> Res<()> {
-    let tmp = f.with_extension("tmp");
-    let go = || -> Res<()> {
-        let mut z = zip::ZipWriter::new(BufWriter::new(fs::File::create(&tmp).map_err(err)?));
+    let mut tmp = temporary(f)?;
+    {
+        let mut z = zip::ZipWriter::new(BufWriter::new(&mut tmp));
         let o = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
         z.start_file("project.json", o).map_err(err)?;
-        z.write_all(p.json().as_bytes()).map_err(err)?;
+        let mut remaining = MAX_TOTAL;
+        remaining -= bounded(p.json().as_bytes(), &mut z, MAX_PROJECT)?;
         let mut names: Vec<&String> = p.tracks.iter().flat_map(|t| t.samples.iter().flatten()).collect();
         names.sort();
         names.dedup();
         for n in names {
             // without it the project would play something else, or nothing, on the other device
-            let b = fs::read(s.path(n)).map_err(|_| format!("the sample {} is missing", n.trim_end_matches(".wav")))?;
+            if !valid_name(n) {
+                return Err("Invalid sample name".into());
+            }
+            let sample = fs::File::open(s.path(n)).map_err(|_| format!("the sample {} is missing", n.trim_end_matches(".wav")))?;
             z.start_file(format!("samples/{n}"), o).map_err(err)?;
-            z.write_all(&b).map_err(err)?;
+            remaining -= bounded(sample, &mut z, remaining.min(MAX_SAMPLE))?;
         }
         z.finish().map_err(err)?.flush().map_err(err)?;
-        fs::rename(&tmp, f).map_err(err)
-    };
-    go().inspect_err(|_| _ = fs::remove_file(&tmp))
+    }
+    tmp.persist(f).map(|_| ()).map_err(err)
 }
-/// Opens a bundle, or a bare project.json, and stores the samples that came with it.
+const MAX_TOTAL: u64 = 256 << 20;
+
+fn valid_name(n: &str) -> bool {
+    n.ends_with(".wav") && !n.contains(['/', '\\', ':']) && !n.chars().any(char::is_control)
+}
+fn bounded(input: impl Read, out: &mut impl Write, limit: u64) -> Res<u64> {
+    let n = io::copy(&mut input.take(limit + 1), out).map_err(err)?;
+    if n > limit {
+        return Err("Project too large".into());
+    }
+    Ok(n)
+}
+fn project(input: impl Read, remaining: &mut u64) -> Res<Project> {
+    let mut bytes = Vec::new();
+    *remaining -= bounded(input, &mut bytes, MAX_PROJECT.min(*remaining))?;
+    let p = Project::parse(std::str::from_utf8(&bytes).map_err(err)?)?;
+    if p.tracks.iter().flat_map(|t| t.samples.iter().flatten()).any(|n| !valid_name(n)) {
+        return Err("Invalid sample name".into());
+    }
+    Ok(p)
+}
+/// Validate the entire bundle before publishing any samples to the library.
 pub fn read_bundle(f: &Path, s: &Samples) -> Res<Project> {
+    use std::io::Seek;
     let mut file = fs::File::open(f).map_err(err)?;
     let mut magic = [0u8; 2];
-    let _ = file.read(&mut magic);
+    file.read_exact(&mut magic).map_err(err)?;
+    file.rewind().map_err(err)?;
+    let mut remaining = MAX_TOTAL;
     if &magic != b"PK" {
-        return Project::parse(&fs::read_to_string(f).map_err(err)?);
+        return project(file, &mut remaining);
     }
-    let mut z = zip::ZipArchive::new(fs::File::open(f).map_err(err)?).map_err(err)?;
-    let mut p = {
-        let mut t = String::new();
-        z.by_name("project.json").map_err(|_| "There is no project in this file")?.take(MAX_PROJECT).read_to_string(&mut t).map_err(err)?;
-        Project::parse(&t)?
-    };
-    let mut names: HashMap<String, String> = HashMap::new();
-    if z.file_names().filter(|n| n.starts_with("samples/") && !n.ends_with('/')).count() > TRACKS * PADS {
-        return Err("There are too many samples in this file".into());
+    let mut z = zip::ZipArchive::new(file).map_err(err)?;
+    if z.len() > TRACKS * PADS + 2 {
+        return Err("Too many project entries".into());
     }
+    let mut p = project(z.by_name("project.json").map_err(err)?, &mut remaining)?;
+    let mut staged = Vec::new();
     for i in 0..z.len() {
         let e = z.by_index(i).map_err(err)?;
-        let Some(n) = e.name().strip_prefix("samples/").filter(|n| !n.is_empty() && !n.ends_with('/')).map(str::to_string) else { continue };
-        let mut b = vec![];
-        e.take(MAX_SAMPLE).read_to_end(&mut b).map_err(err)?;
-        names.insert(n.clone(), s.adopt(&n, &b)?);
+        if e.name() == "project.json" || (e.name() == "samples/" && e.size() == 0) {
+            continue;
+        }
+        let n = e.name().strip_prefix("samples/").filter(|n| valid_name(n)).ok_or("Invalid project entry")?.to_string();
+        if staged.len() >= TRACKS * PADS {
+            return Err("Too many samples".into());
+        }
+        let mut tmp = tempfile::NamedTempFile::new_in(&s.dir).map_err(err)?;
+        remaining -= bounded(e, &mut tmp, MAX_SAMPLE.min(remaining))?;
+        let mut header = [0; 50];
+        tmp.reopen().and_then(|mut f| f.read_exact(&mut header)).map_err(err)?;
+        wav_rate(&header)?;
+        staged.push((n, tmp));
+    }
+    let mut names = HashMap::new();
+    for (n, tmp) in staged {
+        names.insert(n.clone(), s.adopt(&n, tmp)?);
     }
     for x in p.tracks.iter_mut().flat_map(|t| t.samples.iter_mut().flatten()) {
         if let Some(n) = names.get(x) {
@@ -323,6 +386,12 @@ pub fn read_bundle(f: &Path, s: &Samples) -> Res<Project> {
         }
     }
     Ok(p)
+}
+
+#[test]
+fn rejects_overflow_instead_of_truncating() {
+    assert_eq!(bounded(&b"abc"[..], &mut io::sink(), 3), Ok(3));
+    assert!(bounded(&b"abcd"[..], &mut io::sink(), 3).is_err());
 }
 
 /// Renders a project faster than real time with an engine of its own, so playing can go on meanwhile.
